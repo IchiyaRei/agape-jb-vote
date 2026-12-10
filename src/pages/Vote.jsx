@@ -11,7 +11,15 @@ const EMPTY = { morning: null, afternoon: null, lunch: [] };
 
 export default function Vote({ onHome }) {
   const [step, setStep] = useState(0); // 0,1,2 = votes, 3 = review
-  const [ballot, setBallot] = useState(() => ({ ...EMPTY, ...(store.get(DRAFT_KEY) || {}) }));
+  const [ballot, setBallot] = useState(() => {
+    // Only restore the vote choices from the draft; the name is kept separately.
+    const d = store.get(DRAFT_KEY) || {};
+    return {
+      morning: d.morning || null,
+      afternoon: d.afternoon || null,
+      lunch: Array.isArray(d.lunch) ? d.lunch : [],
+    };
+  });
   const [name, setName] = useState(() => store.get(DRAFT_KEY)?.name || '');
   const [status, setStatus] = useState({ sending: false, error: '' });
   const [done, setDone] = useState(() => store.get(DONE_KEY));
@@ -42,7 +50,12 @@ export default function Vote({ onHome }) {
   ][step];
 
   const submit = async () => {
-    const payload = { name: name.trim(), ...ballot };
+    const payload = {
+      name: name.trim(),
+      morning: ballot.morning,
+      afternoon: ballot.afternoon,
+      lunch: ballot.lunch,
+    };
     const problem = validateBallot(payload);
     if (problem) return setStatus({ sending: false, error: problem });
 

@@ -27,17 +27,31 @@ export default async function handler(req, res) {
     return res.status(401).json({ ok: false, message: 'Wrong password.' });
   }
 
+  let upstream;
+  let text = '';
   try {
-    const upstream = await fetch(APPS_SCRIPT_URL, {
+    upstream = await fetch(APPS_SCRIPT_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
       body: JSON.stringify({ action: 'results', secret: VOTE_SECRET }),
       redirect: 'follow',
     });
-    const data = JSON.parse(await upstream.text());
-    if (!data.ok) return res.status(502).json({ ok: false, message: data.message || 'Could not read the vote sheet.' });
-    return res.status(200).json({ ok: true, votes: data.votes || [], votingOpen: data.votingOpen !== false });
-  } catch {
-    return res.status(502).json({ ok: false, message: 'Could not reach the vote sheet. Check the Apps Script deployment is updated.' });
+    text = await upstream.text();
+  } catch (err) {
+    return res.status(502).json({ ok: false, message: `Could not reach the vote sheet (${err?.message || 'network error'}).` });
   }
+
+  let data;
+  try {
+    data = JSON.parse(text);
+  } catch {
+    // Apps Script sent back a page instead of JSON (usually a script error). Show a short clue.
+    const clue = text.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 200);
+    return res.status(502).json({ ok: false, message: `Vote sheet error (HTTP ${upstream.status}): ${clue || 'empty response'}` });
+  }
+
+  if (!data.ok) {
+    return res.status(502).json({ ok: false, message: `Vote sheet said: ${data.message || data.code || 'unknown error'}` });
+  }
+  return res.status(200).json({ ok: true, votes: data.votes || [], votingOpen: data.votingOpen !== false });
 }

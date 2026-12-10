@@ -39,11 +39,20 @@ function json_(obj) {
   return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
 }
 
-function doGet() {
-  return json_({ ok: true, service: 'agape-jb-vote' });
+// The website sends requests as GET with ?payload=<json>, because some setups
+// reject server-side POSTs with HTTP 401. Opening the URL with no payload just
+// shows a health check.
+function doGet(e) {
+  var payload = e && e.parameter && e.parameter.payload;
+  if (!payload) return json_({ ok: true, service: 'agape-jb-vote' });
+  return handle_(payload);
 }
 
 function doPost(e) {
+  return handle_(e && e.postData ? e.postData.contents : '');
+}
+
+function handle_(raw) {
   var lock = LockService.getScriptLock();
   try {
     lock.waitLock(20000);
@@ -54,7 +63,7 @@ function doPost(e) {
   try {
     var data;
     try {
-      data = JSON.parse(e.postData.contents);
+      data = JSON.parse(raw);
     } catch (err) {
       return json_({ ok: false, code: 'INVALID', message: 'Bad request.' });
     }

@@ -35,12 +35,10 @@ export default async function handler(req, res) {
   };
 
   try {
-    // Apps Script answers a POST with a 302 redirect to the result;
-    // fetch follows it automatically.
-    const upstream = await fetch(APPS_SCRIPT_URL, {
-      method: 'POST',
-      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({ ...ballot, secret: VOTE_SECRET }),
+    // Sent as GET (?payload=...) – Apps Script answers with a 302 redirect
+    // to the result, which fetch follows automatically.
+    const upstream = await fetch(`${APPS_SCRIPT_URL.trim()}?payload=${encodeURIComponent(JSON.stringify({ ...ballot, secret: VOTE_SECRET }))}`, {
+      method: 'GET',
       redirect: 'follow',
     });
     const text = await upstream.text();

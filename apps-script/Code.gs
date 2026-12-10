@@ -13,12 +13,17 @@
 
 var SHEET_VOTES = 'Votes';
 var SHEET_RESULTS = 'Results';
+var SHEET_REMOVED = 'Removed';
 var MIN_GROUP = 3;
 var LUNCH_POINTS = [3, 2, 1];
 
 // Keep these ids identical to shared/options.js
 var MORNING = { 'blue-ice': 'Blue Ice Skating', 'chroma-vr': 'Chroma VR' };
-var AFTERNOON = { 'aura-kasih': 'Aura Kasih Massage', 'shopping': 'Independent Shopping' };
+var AFTERNOON = { 'bangkok-thai': 'Bangkok Thai Massage', 'shopping': 'Independent Shopping' };
+
+// Old option ids still found in earlier votes, mapped to their replacement.
+var ALIASES = { 'aura-kasih': 'bangkok-thai' };
+function canon_(id) { return ALIASES[id] || id; }
 var LUNCH = {
   'rusim-thai': 'Rusim Thai Kitchen',
   'manzanita': 'Manzanita',
@@ -30,6 +35,7 @@ var LUNCH = {
 };
 
 var HEADERS = ['Submitted at', 'Name', 'Name key', 'Morning', 'Afternoon', 'Lunch 1st', 'Lunch 2nd', 'Lunch 3rd'];
+var REMOVED_HEADERS = HEADERS.concat(['Removed at']);
 
 function prop_(key) {
   return PropertiesService.getScriptProperties().getProperty(key);
@@ -76,8 +82,15 @@ function handle_(raw) {
       return json_({ ok: true, pong: true });
     }
     if (data.action === 'results') {
-      return json_({ ok: true, votes: readVotes_(), votingOpen: String(prop_('VOTING_OPEN')).toLowerCase() !== 'false' });
+      return json_({
+        ok: true,
+        votes: readVotes_(),
+        removed: readRemoved_(),
+        votingOpen: String(prop_('VOTING_OPEN')).toLowerCase() !== 'false'
+      });
     }
+    if (data.action === 'remove') return json_(removeVote_(String(data.key || '')));
+    if (data.action === 'restore') return json_(restoreVote_(String(data.key || ''), String(data.removedAt || '')));
     if (String(prop_('VOTING_OPEN')).toLowerCase() === 'false') {
       return json_({ ok: false, code: 'CLOSED', message: 'Voting has closed.' });
     }
@@ -153,11 +166,91 @@ function readVotes_() {
       return {
         at: r[0] instanceof Date ? r[0].toISOString() : String(r[0]),
         name: String(r[1]),
-        morning: r[3],
-        afternoon: r[4],
+        key: String(r[2]),
+        morning: canon_(r[3]),
+        afternoon: canon_(r[4]),
         lunch: [r[5], r[6], r[7]]
       };
     });
+}
+
+function getRemovedSheet_() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var sheet = ss.getSheetByName(SHEET_REMOVED);
+  if (!sheet) {
+    sheet = ss.insertSheet(SHEET_REMOVED);
+    sheet.appendRow(REMOVED_HEADERS);
+    sheet.setFrozenRows(1);
+    sheet.getRange(1, 1, 1, REMOVED_HEADERS.length).setFontWeight('bold');
+  }
+  return sheet;
+}
+
+/** Votes moved out by the organiser (kept so they can be restored). */
+function readRemoved_() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var sheet = ss.getSheetByName(SHEET_REMOVED);
+  if (!sheet || sheet.getLastRow() < 2) return [];
+  return sheet.getRange(2, 1, sheet.getLastRow() - 1, REMOVED_HEADERS.length).getValues()
+    .filter(function (r) { return r[1]; })
+    .map(function (r) {
+      return {
+        at: r[0] instanceof Date ? r[0].toISOString() : String(r[0]),
+        name: String(r[1]),
+        key: String(r[2]),
+        morning: canon_(r[3]),
+        afternoon: canon_(r[4]),
+        lunch: [r[5], r[6], r[7]],
+        removedAt: r[8] instanceof Date ? r[8].toISOString() : String(r[8])
+      };
+    });
+}
+
+/** Moves one vote from Votes to Removed. Nothing is deleted for good. */
+function removeVote_(key) {
+  key = key.trim().toLowerCase();
+  if (!key) return { ok: false, code: 'INVALID', message: 'No voter given.' };
+  var votes = getVotesSheet_();
+  var row = findRowByKey_(votes, key);
+  if (!row) return { ok: false, code: 'NOT_FOUND', message: 'That vote was not found. It may already be removed.' };
+  var values = votes.getRange(row, 1, 1, HEADERS.length).getValues()[0];
+  getRemovedSheet_().appendRow(values.concat([new Date()]));
+  votes.deleteRow(row);
+  updateResults();
+  return { ok: true };
+}
+
+/** Moves a removed vote back into Votes, unless that name has voted again since. */
+function restoreVote_(key, removedAt) {
+  key = key.trim().toLowerCase();
+  if (!key) return { ok: false, code: 'INVALID', message: 'No voter given.' };
+  var removed = getRemovedSheet_();
+  var row = findRemovedRow_(removed, key, removedAt);
+  if (!row) return { ok: false, code: 'NOT_FOUND', message: 'That removed vote was not found.' };
+  var votes = getVotesSheet_();
+  if (findRowByKey_(votes, key)) {
+    return { ok: false, code: 'CONFLICT', message: 'This person has a current vote. Remove that one first if you want to restore the old one.' };
+  }
+  var values = removed.getRange(row, 1, 1, HEADERS.length).getValues()[0];
+  votes.appendRow(values);
+  removed.deleteRow(row);
+  updateResults();
+  return { ok: true };
+}
+
+/** The removed row for this voter; picks the exact one by removal time when given, else the latest. */
+function findRemovedRow_(sheet, key, removedAt) {
+  var last = sheet.getLastRow();
+  if (last < 2) return null;
+  var rows = sheet.getRange(2, 1, last - 1, REMOVED_HEADERS.length).getValues();
+  var match = null;
+  for (var i = 0; i < rows.length; i++) {
+    if (String(rows[i][2]) !== key) continue;
+    var when = rows[i][8] instanceof Date ? rows[i][8].toISOString() : String(rows[i][8]);
+    if (removedAt && when === removedAt) return i + 2;
+    match = i + 2;
+  }
+  return match;
 }
 
 function findRowByKey_(sheet, key) {
@@ -209,7 +302,7 @@ function groupSection_(rows, col, options, title, heading, line) {
   var ids = Object.keys(options);
   var short = [];
   ids.forEach(function (id) {
-    var names = rows.filter(function (r) { return r[col] === id; }).map(function (r) { return r[1]; });
+    var names = rows.filter(function (r) { return canon_(r[col]) === id; }).map(function (r) { return r[1]; });
     var pct = rows.length ? Math.round((names.length / rows.length) * 100) + '%' : '0%';
     if (names.length < MIN_GROUP) short.push(options[id] + ' (' + names.length + ')');
     line([options[id], names.length, pct, names.join(', ')]);
@@ -261,9 +354,18 @@ function setup() {
   updateResults();
 }
 
+function explainRemove_() {
+  SpreadsheetApp.getUi().alert(
+    'To remove a vote safely, use Remove on the website dashboard. It moves the row to the "Removed" tab ' +
+    '(nothing is lost) and updates the results. You can Restore it from the dashboard too.\n\n' +
+    'If you delete a row by hand instead, run Retreat votes > Refresh results afterwards.'
+  );
+}
+
 function onOpen() {
   SpreadsheetApp.getUi()
     .createMenu('Retreat votes')
     .addItem('Refresh results', 'updateResults')
+    .addItem('Explain: removing votes', 'explainRemove_')
     .addToUi();
 }

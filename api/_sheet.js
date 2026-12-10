@@ -67,3 +67,9 @@ export function parseBody(req) {
   }
   return body;
 }
+
+// Organiser password for the dashboard and for removing/restoring votes.
+export function dashboardPasswordOk(body) {
+  const expected = (process.env.DASHBOARD_PASSWORD || 'Agape').trim();
+  return !!body && typeof body.password === 'string' && body.password.trim() === expected;
+}

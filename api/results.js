@@ -4,11 +4,7 @@
 //   VOTE_SECRET         – same as the Apps Script property
 //   DASHBOARD_PASSWORD  – optional, defaults to "Agape" (case-sensitive)
 
-import { callSheet, parseBody } from './_sheet.js';
-
-function dashboardPassword() {
-  return (process.env.DASHBOARD_PASSWORD || 'Agape').trim();
-}
+import { callSheet, parseBody, dashboardPasswordOk } from './_sheet.js';
 
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
@@ -18,7 +14,7 @@ export default async function handler(req, res) {
   }
 
   const body = parseBody(req);
-  if (!body || typeof body.password !== 'string' || body.password.trim() !== dashboardPassword()) {
+  if (!dashboardPasswordOk(body)) {
     await new Promise((r) => setTimeout(r, 500)); // slow down guessing
     return res.status(401).json({ ok: false, message: 'Wrong password.' });
   }
@@ -30,5 +26,10 @@ export default async function handler(req, res) {
   if (!data.ok) {
     return res.status(502).json({ ok: false, message: `Vote sheet said: ${data.message || data.code || 'unknown error'}` });
   }
-  return res.status(200).json({ ok: true, votes: data.votes || [], votingOpen: data.votingOpen !== false });
+  return res.status(200).json({
+    ok: true,
+    votes: data.votes || [],
+    removed: data.removed || [],
+    votingOpen: data.votingOpen !== false,
+  });
 }

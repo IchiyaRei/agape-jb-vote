@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { fetchResults } from '../api.js';
+import { fetchResults, manageVote } from '../api.js';
 import { computeResults, votesToCsv, MIN_GROUP } from '../../shared/results.js';
 import { MORNING, AFTERNOON, LUNCH, findOption } from '../../shared/options.js';
 
@@ -20,6 +20,8 @@ export default function Dashboard({ onHome }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [updatedAt, setUpdatedAt] = useState(null);
+  const [busyKey, setBusyKey] = useState('');
+  const [notice, setNotice] = useState('');
 
   const load = useCallback(async (pw) => {
     setLoading(true);
@@ -90,6 +92,25 @@ export default function Dashboard({ onHome }) {
   }
 
   const votes = data?.votes || [];
+  const removed = data?.removed || [];
+
+  const act = async (action, v) => {
+    const question = action === 'remove'
+      ? `Remove ${v.name}'s vote?\n\nIt moves to the "Removed" tab in the sheet and stops counting. You can restore it here later.`
+      : `Restore ${v.name}'s vote so it counts again?`;
+    if (!window.confirm(question)) return;
+    setBusyKey(v.key);
+    setNotice('');
+    const res = await manageVote(savedPassword(), action, v.key, v.removedAt || '');
+    if (res.ok) {
+      setNotice(action === 'remove' ? `Removed ${v.name}'s vote.` : `Restored ${v.name}'s vote.`);
+      setError('');
+    } else {
+      setError(res.message || 'Could not update the sheet.');
+    }
+    await load(savedPassword());
+    setBusyKey('');
+  };
   const exportCsv = () => {
     const blob = new Blob(['﻿' + votesToCsv(votes)], { type: 'text/csv;charset=utf-8' });
     const url = URL.createObjectURL(blob);
@@ -126,6 +147,7 @@ export default function Dashboard({ onHome }) {
       </header>
 
       {error && <p className="error" role="alert">{error}</p>}
+      {notice && !error && <p className="notice" role="status">{notice}</p>}
 
       <section className="stat-row">
         <Stat label="Voters" value={results.total} />
@@ -142,7 +164,10 @@ export default function Dashboard({ onHome }) {
         <GroupCard result={results.morning} total={results.total} label="Vote 1" />
         <GroupCard result={results.afternoon} total={results.total} label="Vote 2" />
         <LunchCard result={results.lunch} total={results.total} />
-        <VoterTable votes={votes} />
+        <VoterTable votes={votes} busyKey={busyKey} onRemove={(v) => act('remove', v)} />
+        {removed.length > 0 && (
+          <RemovedCard removed={removed} busyKey={busyKey} onRestore={(v) => act('restore', v)} />
+        )}
       </div>
     </main>
   );
@@ -248,7 +273,7 @@ function LunchCard({ result, total }) {
   );
 }
 
-function VoterTable({ votes }) {
+function VoterTable({ votes, busyKey, onRemove }) {
   const sorted = [...votes].sort((a, b) => String(b.at).localeCompare(String(a.at)));
   const short = (group, id) => findOption(group, id)?.name || id;
   return (
@@ -271,6 +296,7 @@ function VoterTable({ votes }) {
                 <th>Afternoon</th>
                 <th>Lunch top 3</th>
                 <th>When</th>
+                <th aria-label="Actions" />
               </tr>
             </thead>
             <tbody>
@@ -283,12 +309,48 @@ function VoterTable({ votes }) {
                   <td className="muted">
                     {v.at ? new Date(v.at).toLocaleString([], { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : ''}
                   </td>
+                  <td className="actions">
+                    <button className="mini-btn danger" disabled={!!busyKey} onClick={() => onRemove(v)}>
+                      {busyKey === v.key ? 'Removing…' : 'Remove'}
+                    </button>
+                  </td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
       )}
+    </section>
+  );
+}
+
+function RemovedCard({ removed, busyKey, onRestore }) {
+  const sorted = [...removed].sort((a, b) => String(b.removedAt).localeCompare(String(a.removedAt)));
+  return (
+    <section className="card dash-card wide removed-card">
+      <div className="dash-card-head">
+        <div>
+          <p className="eyebrow">Not counted</p>
+          <h2>Removed votes ({removed.length})</h2>
+        </div>
+      </div>
+      <p className="note">These are kept in the sheet's "Removed" tab and don't count. Restore one if it was removed by mistake.</p>
+      <ul className="removed-list">
+        {sorted.map((v) => (
+          <li key={v.key + v.removedAt}>
+            <div>
+              <span className="strong">{v.name}</span>
+              <span className="muted">
+                {' '}· removed{' '}
+                {v.removedAt ? new Date(v.removedAt).toLocaleString([], { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : ''}
+              </span>
+            </div>
+            <button className="mini-btn" disabled={!!busyKey} onClick={() => onRestore(v)}>
+              {busyKey === v.key ? 'Working…' : 'Restore'}
+            </button>
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }

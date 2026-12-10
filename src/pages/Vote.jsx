@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import ChoiceStep from '../components/ChoiceStep.jsx';
 import RankStep from '../components/RankStep.jsx';
-import { MORNING, AFTERNOON, LUNCH, LUNCH_PICKS, findOption, validateBallot } from '../../shared/options.js';
+import { MORNING, AFTERNOON, LUNCH, LUNCH_PICKS, VALID_IDS, findOption, validateBallot } from '../../shared/options.js';
 import { submitBallot, store } from '../api.js';
 
 const DRAFT_KEY = 'agape-jb-draft';
@@ -15,9 +15,9 @@ export default function Vote({ onHome }) {
     // Only restore the vote choices from the draft; the name is kept separately.
     const d = store.get(DRAFT_KEY) || {};
     return {
-      morning: d.morning || null,
-      afternoon: d.afternoon || null,
-      lunch: Array.isArray(d.lunch) ? d.lunch : [],
+      morning: VALID_IDS.morning.includes(d.morning) ? d.morning : null,
+      afternoon: VALID_IDS.afternoon.includes(d.afternoon) ? d.afternoon : null,
+      lunch: Array.isArray(d.lunch) ? d.lunch.filter((id) => VALID_IDS.lunch.includes(id)) : [],
     };
   });
   const [name, setName] = useState(() => store.get(DRAFT_KEY)?.name || '');

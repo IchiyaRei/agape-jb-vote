@@ -43,11 +43,11 @@ export const AFTERNOON = {
   note: 'We split into two groups. Each group needs at least 3 people.',
   options: [
     {
-      id: 'aura-kasih',
-      name: 'Aura Kasih Massage',
-      where: 'Level 2, Lot 11',
-      blurb: 'Unwind before dinner. Walk-in, subject to availability.',
-      price: '~RM90',
+      id: 'bangkok-thai',
+      name: 'Bangkok Thai Massage',
+      where: 'Level 3, Lot 3F-12',
+      blurb: 'Foot or Thai massage to unwind before dinner. Walk-in, subject to availability.',
+      price: 'From ~RM53 (30-min foot massage)',
       emoji: '💆',
     },
     {

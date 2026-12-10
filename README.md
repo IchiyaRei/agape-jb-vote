@@ -51,13 +51,25 @@ Open `https://<your-site>.vercel.app/#/dashboard` and enter `Agape`. The dashboa
 
 It refreshes every 30 seconds. The Google Sheet's Results tab shows the same summary, and the sheet menu has Retreat votes > Refresh results.
 
-To reset votes, delete the data rows in the Votes tab (keep the header row), then use Refresh results.
+### Removing bad or test votes
+
+On the dashboard, click Remove next to the voter, then confirm. The vote:
+
+- moves to the Removed tab in the Sheet, so nothing is lost
+- stops counting straight away, and the groups, lunch points and Results tab update
+- can be brought back with Restore in the "Removed votes" card. If that person has voted again since, remove the new vote first.
+
+Deleting rows by hand in the Sheet also works, but then run Retreat votes > Refresh results.
+
+To reset everything, delete the data rows in the Votes tab (keep the header row), then use Refresh results.
 
 ## Photos
 
 The photos live in `public/images/<option-id>.jpg`. These are done: blue-ice, shopping, rusim-thai, nasi-kukus, kinsahi, tokyo-japanese, sopoong and pepper-lunch.
 
-These are still missing: `chroma-vr.jpg`, `aura-kasih.jpg` and `manzanita.jpg`. Until they're added, an emoji tile shows instead.
+bangkok-thai is done too, and the massage option is now Bangkok Thai Massage (Level 3, Lot 3F-12). Older votes for Aura Kasih count as Bangkok Thai automatically.
+
+All 11 option photos are in.
 
 ## Changing options
 

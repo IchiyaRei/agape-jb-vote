@@ -1,10 +1,14 @@
-// Vercel serverless function: POST /api/results
-// Organiser dashboard data. The password is checked here on the server
-// (DASHBOARD_PASSWORD), never in the browser code.
-//
-// Required Vercel environment variables:
-//   APPS_SCRIPT_URL, VOTE_SECRET  – same as /api/vote
-//   DASHBOARD_PASSWORD           – e.g. Agape (case-sensitive)
+// POST /api/results – organiser dashboard data.
+// The password is checked here on the server, never in the browser code.
+// Needs Vercel environment variables:
+//   VOTE_SECRET         – same as the Apps Script property
+//   DASHBOARD_PASSWORD  – optional, defaults to "Agape" (case-sensitive)
+
+import { callSheet, parseBody } from './_sheet.js';
+
+function dashboardPassword() {
+  return (process.env.DASHBOARD_PASSWORD || 'Agape').trim();
+}
 
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
@@ -13,41 +17,16 @@ export default async function handler(req, res) {
     return res.status(405).json({ ok: false, message: 'Method not allowed.' });
   }
 
-  const { APPS_SCRIPT_URL, VOTE_SECRET, DASHBOARD_PASSWORD } = process.env;
-  if (!APPS_SCRIPT_URL || !VOTE_SECRET || !DASHBOARD_PASSWORD) {
-    return res.status(500).json({ ok: false, message: 'The dashboard is not configured yet.' });
-  }
-
-  let body = req.body;
-  if (typeof body === 'string') {
-    try { body = JSON.parse(body); } catch { body = null; }
-  }
-  if (!body || body.password !== DASHBOARD_PASSWORD) {
+  const body = parseBody(req);
+  if (!body || typeof body.password !== 'string' || body.password.trim() !== dashboardPassword()) {
     await new Promise((r) => setTimeout(r, 500)); // slow down guessing
     return res.status(401).json({ ok: false, message: 'Wrong password.' });
   }
 
-  let upstream;
-  let text = '';
-  try {
-    upstream = await fetch(`${APPS_SCRIPT_URL.trim()}?payload=${encodeURIComponent(JSON.stringify({ action: 'results', secret: VOTE_SECRET }))}`, {
-      method: 'GET',
-      redirect: 'follow',
-    });
-    text = await upstream.text();
-  } catch (err) {
-    return res.status(502).json({ ok: false, message: `Could not reach the vote sheet (${err?.message || 'network error'}).` });
-  }
+  const result = await callSheet({ action: 'results' });
+  if (!result.ok) return res.status(502).json({ ok: false, message: result.message });
 
-  let data;
-  try {
-    data = JSON.parse(text);
-  } catch {
-    // Apps Script sent back a page instead of JSON (usually a script error). Show a short clue.
-    const clue = text.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 200);
-    return res.status(502).json({ ok: false, message: `Vote sheet error (HTTP ${upstream.status}): ${clue || 'empty response'}` });
-  }
-
+  const data = result.data;
   if (!data.ok) {
     return res.status(502).json({ ok: false, message: `Vote sheet said: ${data.message || data.code || 'unknown error'}` });
   }

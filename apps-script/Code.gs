@@ -6,7 +6,7 @@
  *   Results – summary rebuilt after every vote (group sizes, lunch points, winner / tie)
  *
  * Script properties (Project Settings > Script properties):
- *   VOTE_SECRET  – required, must match Vercel's VOTE_SECRET
+ *   VOTE_SECRET  – required, must match Vercel's VOTE_SECRET (spaces at either end are ignored)
  *   ALLOW_EDIT   – "true" lets someone resubmit with the same name to update their vote (default: false)
  *   VOTING_OPEN  – "false" closes voting (default: open)
  */
@@ -68,9 +68,12 @@ function handle_(raw) {
       return json_({ ok: false, code: 'INVALID', message: 'Bad request.' });
     }
 
-    var secret = prop_('VOTE_SECRET');
-    if (!secret || data.secret !== secret) {
+    var secret = String(prop_('VOTE_SECRET') || '').trim();
+    if (!secret || String(data.secret || '').trim() !== secret) {
       return json_({ ok: false, code: 'UNAUTHORISED', message: 'Voting is not configured correctly.' });
+    }
+    if (data.action === 'ping') {
+      return json_({ ok: true, pong: true });
     }
     if (data.action === 'results') {
       return json_({ ok: true, votes: readVotes_(), votingOpen: String(prop_('VOTING_OPEN')).toLowerCase() !== 'false' });

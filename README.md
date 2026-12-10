@@ -1,82 +1,72 @@
 # Fellowship @ JB – Agape CG JB Retreat voting
 
-Two pages:
+Pages:
 
-- Home (`#/`): "Welcome to Fellowship @ JB" and The Big Vote button
-- Vote (`#/vote`): Vote 1 (morning), then Vote 2 (afternoon), then Vote 3 (lunch top 3), then a review screen with the person's name, then Submit
+- `#/` is the home page, with "Welcome to Fellowship @ JB" and The Big Vote button.
+- `#/vote` runs Vote 1 (morning), Vote 2 (afternoon) and Vote 3 (lunch top 3), then a review screen with the voter's name, then Submit.
+- `#/dashboard` is the organiser dashboard. Its password is `Agape`, and it isn't linked anywhere on the participant pages.
 
-Here's how votes get saved:
+How a vote is saved:
 
 ```
-Phone → Vercel (/api/vote) → Google Apps Script → Google Sheet
+Phone → Vercel /api/vote → Google Apps Script (GET ?payload=…) → Google Sheet
 ```
 
-The secret that protects the sheet lives only in Vercel and Apps Script. It never reaches the browser.
+## Updating an existing setup (you already have the Sheet + Vercel)
+
+1. Apps Script: replace all the code with `apps-script/Code.gs`, then Save. Go to Deploy > Manage deployments, click the pencil, set Version to New version and click Deploy. The URL stays the same.
+2. Vercel: replace your project files with this folder and push. You don't need to change any environment variables.
+3. Open `https://<your-site>.vercel.app/api/health`. You should see `"allGood": true, "sheet": "connected"`. If you don't, the `fix` line tells you what to do.
+
+## Environment variables (Vercel)
+
+| Name | Needed? | Value |
+|---|---|---|
+| `VOTE_SECRET` | yes | Same as the `VOTE_SECRET` script property in Apps Script |
+| `DASHBOARD_PASSWORD` | optional | Defaults to `Agape` (case-sensitive) |
+| `APPS_SCRIPT_URL_OVERRIDE` | optional | Only if you make a new Apps Script deployment with a new URL |
+
+The Apps Script URL is built into `api/_sheet.js`, so the site no longer depends on a URL setting in Vercel. If an old `APPS_SCRIPT_URL` variable is still there, it's ignored. The URL isn't secret, because nothing can be read or written without `VOTE_SECRET`.
+
+## First-time setup (new Sheet)
+
+1. Create a Google Sheet, then go to Extensions > Apps Script and paste in `apps-script/Code.gs`.
+2. In Project Settings > Script properties, add `VOTE_SECRET` (a long random string). You can also add `ALLOW_EDIT` = `true`/`false` and `VOTING_OPEN` = `true`/`false`.
+3. Run `setup` once from the editor and approve the permissions.
+4. Go to Deploy > New deployment > Web app, with Execute as: Me and Who has access: Anyone. Copy the `/exec` URL into `DEFAULT_URL` in `api/_sheet.js`.
+5. In Vercel, set `VOTE_SECRET`, deploy, and check `/api/health`.
 
 ## Lunch scoring
 
-Everyone ranks 3 restaurants. A 1st choice gets 3 points, a 2nd gets 2 and a 3rd gets 1, and the restaurant with the most points wins. Because second and third choices count, the winner is the place most of the group is happy with, not just the favourite of the biggest group. A tie on top points is flagged as TIE for the organiser to decide, and the sheet shows each tied restaurant's 1st-choice count to help.
+Everyone ranks 3 restaurants: 1st choice gets 3 points, 2nd gets 2 and 3rd gets 1, and the most points wins. A tie is flagged as TIE for the organiser to decide, with the 1st-choice counts shown to help.
 
-## 1. Google Sheet + Apps Script (about 5 min)
+## Dashboard
 
-1. Create a new Google Sheet, for example "Agape JB Votes".
-2. Go to Extensions > Apps Script. Delete the starter code, paste in `apps-script/Code.gs` and save.
-3. Go to Project Settings (gear icon) > Script properties > Add script property:
-   - `VOTE_SECRET` = a long random string (save it, Vercel needs it too)
-   - `ALLOW_EDIT` = `false` (set it to `true` if you want people to re-vote using the same name)
-   - `VOTING_OPEN` = `true` (set it to `false` to close voting)
-4. Back in the editor, choose `setup` from the function dropdown and press Run. Approve the permission prompt. This creates the Votes and Results tabs.
-5. Go to Deploy > New deployment > Select type: Web app.
-   - Execute as: Me
-   - Who has access: Anyone
-6. Deploy, then copy the Web app URL (it ends in `/exec`).
+Open `https://<your-site>.vercel.app/#/dashboard` and enter `Agape`. The dashboard shows:
 
-If you edit `Code.gs` later, go to Deploy > Manage deployments > Edit (pencil icon) > Version: New version > Deploy. This keeps the same URL.
+- the voter count, with VALID or "Below 3" status for each activity group
+- Vote 1 and Vote 2 counts, percentages and the names in each group
+- Vote 3 points, a 1st/2nd/3rd breakdown, and the winner or a tie
+- the full voter list and a CSV export
 
-## 2. Vercel
+It refreshes every 30 seconds. The Google Sheet's Results tab shows the same summary, and the sheet menu has Retreat votes > Refresh results.
 
-1. Push this folder to a GitHub repo and import it in Vercel. The framework is detected as Vite.
-2. Go to Settings > Environment Variables and add:
-   - `APPS_SCRIPT_URL` = the `/exec` URL from step 1.6
-   - `VOTE_SECRET` = the same value as the script property
-3. Deploy, or redeploy if you added the variables after the first deploy.
+To reset votes, delete the data rows in the Votes tab (keep the header row), then use Refresh results.
 
-## 3. Photos
+## Photos
 
-Put the images in `public/images/`, named after the option id, as `.jpg`:
+The photos live in `public/images/<option-id>.jpg`. These are done: blue-ice, shopping, rusim-thai, nasi-kukus, kinsahi, tokyo-japanese, sopoong and pepper-lunch.
 
-```
-blue-ice.jpg  chroma-vr.jpg  aura-kasih.jpg  shopping.jpg
-rusim-thai.jpg  manzanita.jpg  nasi-kukus.jpg  kinsahi.jpg
-tokyo-japanese.jpg  sopoong.jpg  pepper-lunch.jpg
-```
-
-Activity photos look best in landscape (about 2:1). Restaurant photos are shown as small squares. Until a photo is added, the page shows an emoji tile instead.
-
-## 4. Results (organiser view)
-
-Open the Google Sheet:
-
-- The Votes tab has one row per person: their name, both activity picks and their 3 lunch ranks.
-- The Results tab rebuilds after every vote. It shows:
-  - Vote 1 and Vote 2 counts, percentages and the names in each group, with a status of VALID (both groups have 3 or more people) or WARNING
-  - Vote 3 points, 1st-choice counts and who picked each restaurant, with a result of WINNER or TIE
-- Retreat votes > Refresh results (in the sheet menu) rebuilds the Results tab after you delete or edit rows by hand.
-- To export, use File > Download > CSV.
-- To reset, delete the data rows in the Votes tab, keeping the header row, then refresh results.
-
-The app never books anything. It only collects votes.
-
-## Running locally
-
-```bash
-npm install
-echo "VITE_MOCK=true" > .env.local   # UI only, nothing is saved
-npm run dev
-```
-
-To test the real Sheet locally, remove `VITE_MOCK` and run `vercel dev`. It serves `/api/vote` as well, and needs the two environment variables in Vercel or in `.env.local`.
+These are still missing: `chroma-vr.jpg`, `aura-kasih.jpg` and `manzanita.jpg`. Until they're added, an emoji tile shows instead.
 
 ## Changing options
 
-Edit `shared/options.js` (names, blurbs and prices). If you add, remove or rename an option id, make the same change in the lists at the top of `apps-script/Code.gs` and redeploy both.
+Edit `shared/options.js`. If you add, remove or rename an id, make the same change in the lists at the top of `apps-script/Code.gs`, then redeploy both.
+
+## Local testing
+
+```bash
+npm install
+echo "VITE_MOCK=true" > .env.local   # UI only, nothing is saved; dashboard password Agape
+npm run dev
+```

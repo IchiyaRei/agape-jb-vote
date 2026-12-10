@@ -63,6 +63,9 @@ function doPost(e) {
     if (!secret || data.secret !== secret) {
       return json_({ ok: false, code: 'UNAUTHORISED', message: 'Voting is not configured correctly.' });
     }
+    if (data.action === 'results') {
+      return json_({ ok: true, votes: readVotes_(), votingOpen: String(prop_('VOTING_OPEN')).toLowerCase() !== 'false' });
+    }
     if (String(prop_('VOTING_OPEN')).toLowerCase() === 'false') {
       return json_({ ok: false, code: 'CLOSED', message: 'Voting has closed.' });
     }
@@ -125,6 +128,24 @@ function getVotesSheet_() {
     sheet.getRange(1, 1, 1, HEADERS.length).setFontWeight('bold');
   }
   return sheet;
+}
+
+/** All votes as plain objects, for the website dashboard. */
+function readVotes_() {
+  var sheet = getVotesSheet_();
+  var last = sheet.getLastRow();
+  if (last < 2) return [];
+  return sheet.getRange(2, 1, last - 1, HEADERS.length).getValues()
+    .filter(function (r) { return r[1]; })
+    .map(function (r) {
+      return {
+        at: r[0] instanceof Date ? r[0].toISOString() : String(r[0]),
+        name: String(r[1]),
+        morning: r[3],
+        afternoon: r[4],
+        lunch: [r[5], r[6], r[7]]
+      };
+    });
 }
 
 function findRowByKey_(sheet, key) {

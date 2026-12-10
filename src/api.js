@@ -29,6 +29,38 @@ export async function submitBallot(ballot) {
   }
 }
 
+const MOCK_VOTES = [
+  ['Johan', 'blue-ice', 'shopping', ['sopoong', 'manzanita', 'kinsahi']],
+  ['Grace', 'blue-ice', 'aura-kasih', ['kinsahi', 'sopoong', 'rusim-thai']],
+  ['Daniel', 'chroma-vr', 'shopping', ['pepper-lunch', 'sopoong', 'tokyo-japanese']],
+  ['Hannah', 'blue-ice', 'aura-kasih', ['sopoong', 'rusim-thai', 'kinsahi']],
+  ['Samuel', 'chroma-vr', 'shopping', ['manzanita', 'pepper-lunch', 'sopoong']],
+  ['Ruth', 'blue-ice', 'shopping', ['rusim-thai', 'nasi-kukus', 'sopoong']],
+  ['Joel', 'blue-ice', 'aura-kasih', ['kinsahi', 'tokyo-japanese', 'sopoong']],
+].map(([name, morning, afternoon, lunch], i) => ({
+  at: new Date(Date.UTC(2026, 11, 10, 12, i * 7)).toISOString(), name, morning, afternoon, lunch,
+}));
+
+export async function fetchResults(password) {
+  if (MOCK) {
+    await new Promise((r) => setTimeout(r, 400));
+    return password === 'Agape'
+      ? { ok: true, votes: MOCK_VOTES, votingOpen: true }
+      : { ok: false, status: 401, message: 'Wrong password.' };
+  }
+  try {
+    const res = await fetch('/api/results', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ password }),
+    });
+    const data = await res.json();
+    return { status: res.status, ...data };
+  } catch {
+    return { ok: false, message: 'Could not load results. Check your connection.' };
+  }
+}
+
 // Small, failure-tolerant localStorage helpers (private browsing can throw).
 export const store = {
   get(key) {

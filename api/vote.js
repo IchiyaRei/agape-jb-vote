@@ -2,7 +2,7 @@
 // Needs the Vercel environment variable VOTE_SECRET (same value as the
 // VOTE_SECRET script property in Apps Script).
 
-import { validateBallot } from '../shared/options.js';
+import { validateBallot, pickBallot } from '../shared/options.js';
 import { callSheet, parseBody } from './_sheet.js';
 
 export default async function handler(req, res) {
@@ -16,12 +16,7 @@ export default async function handler(req, res) {
   const error = validateBallot(body);
   if (error) return res.status(400).json({ ok: false, message: error });
 
-  const ballot = {
-    name: body.name.trim().replace(/\s+/g, ' '),
-    morning: body.morning,
-    afternoon: body.afternoon,
-    lunch: body.lunch,
-  };
+  const ballot = pickBallot(body);
 
   const result = await callSheet(ballot);
   if (!result.ok) {

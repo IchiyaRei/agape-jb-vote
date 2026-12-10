@@ -30,15 +30,16 @@ export async function submitBallot(ballot) {
 }
 
 const MOCK_VOTES = [
-  ['Johan', 'blue-ice', 'shopping', ['sopoong', 'manzanita', 'kinsahi']],
-  ['Grace', 'blue-ice', 'bangkok-thai', ['kinsahi', 'sopoong', 'rusim-thai']],
-  ['Daniel', 'chroma-vr', 'shopping', ['pepper-lunch', 'sopoong', 'tokyo-japanese']],
-  ['Hannah', 'blue-ice', 'bangkok-thai', ['sopoong', 'rusim-thai', 'kinsahi']],
-  ['Samuel', 'chroma-vr', 'shopping', ['manzanita', 'pepper-lunch', 'sopoong']],
-  ['Ruth', 'blue-ice', 'shopping', ['rusim-thai', 'nasi-kukus', 'sopoong']],
-  ['Joel', 'blue-ice', 'bangkok-thai', ['kinsahi', 'tokyo-japanese', 'sopoong']],
-].map(([name, morning, afternoon, lunch], i) => ({
-  at: new Date(Date.UTC(2026, 11, 10, 12, i * 7)).toISOString(), name, key: name.toLowerCase(), morning, afternoon, lunch,
+  ['Johan', 'blue-ice', 'stars-archery', 'shopping', ['sopoong', 'rusim-thai', 'kinsahi']],
+  ['Grace', 'blue-ice', 'aurora-games', 'bangkok-thai', ['kinsahi', 'sopoong', 'rusim-thai']],
+  ['Daniel', 'chroma-vr', 'stars-archery', 'singcube-ktv', ['pepper-lunch', 'sopoong', 'tokyo-japanese']],
+  ['Hannah', 'blue-ice', 'aurora-games', 'bangkok-thai', ['sopoong', 'rusim-thai', 'kinsahi']],
+  ['Samuel', 'chroma-vr', 'stars-archery', 'singcube-ktv', ['rusim-thai', 'pepper-lunch', 'sopoong']],
+  ['Ruth', 'blue-ice', 'aurora-games', 'shopping', ['rusim-thai', 'nasi-kukus', 'sopoong']],
+  ['Joel', 'chroma-vr', 'stars-archery', 'singcube-ktv', ['kinsahi', 'tokyo-japanese', 'sopoong']],
+].map(([name, morning, midday, late, lunch], i) => ({
+  at: new Date(Date.UTC(2026, 11, 10, 12, i * 7)).toISOString(),
+  name, key: name.toLowerCase(), morning, midday, late, lunch,
 }));
 const MOCK_REMOVED = [];
 

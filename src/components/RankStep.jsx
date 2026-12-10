@@ -4,7 +4,7 @@ import { LUNCH_PICKS } from '../../shared/options.js';
 const LABELS = ['1st', '2nd', '3rd'];
 const POINTS = [3, 2, 1];
 
-// Vote 3: tap restaurants in order of preference. Tap a ranked one to remove it.
+// Vote 4 (lunch): tap restaurants in order of preference. Tap a ranked one to remove it.
 export default function RankStep({ group, value, onChange }) {
   const toggle = (id) => {
     if (value.includes(id)) onChange(value.filter((x) => x !== id));

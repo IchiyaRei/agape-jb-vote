@@ -3,7 +3,12 @@
 Pages:
 
 - `#/` is the home page, with "Welcome to Fellowship @ JB" and The Big Vote button.
-- `#/vote` runs Vote 1 (morning), Vote 2 (afternoon) and Vote 3 (lunch top 3), then a review screen with the voter's name, then Submit.
+- `#/` also shows the full day itinerary and a Paradigm Mall level guide.
+- `#/vote` has 4 votes, then a review screen with the voter's name, then Submit:
+  1. Morning, 10:00–11:45 AM: Blue Ice Skating or Chroma VR. Two groups, each with at least 3 people.
+  2. 1:30–2:15 PM: Stars Archery or Aurora Games Arcade.
+  3. 3:20–4:50 PM: Bangkok Thai Massage, Singcube KTV or Independent Shopping.
+  4. Lunch, 12:00–1:15 PM: rank your top 3 of 6 restaurants (Manzanita has been removed).
 - `#/dashboard` is the organiser dashboard. Its password is `Agape`, and it isn't linked anywhere on the participant pages.
 
 How a vote is saved:
@@ -36,6 +41,10 @@ The Apps Script URL is built into `api/_sheet.js`, so the site no longer depends
 4. Go to Deploy > New deployment > Web app, with Execute as: Me and Who has access: Anyone. Copy the `/exec` URL into `DEFAULT_URL` in `api/_sheet.js`.
 5. In Vercel, set `VOTE_SECRET`, deploy, and check `/api/health`.
 
+## 4-vote update: what happens to old votes
+
+The first time the new Apps Script runs, it renames the old Votes tab (and the old Removed tab) to "Votes (old <date>)", then starts fresh tabs with the 4-vote columns. Nothing is deleted. Old test votes simply stop counting.
+
 ## Lunch scoring
 
 Everyone ranks 3 restaurants: 1st choice gets 3 points, 2nd gets 2 and 3rd gets 1, and the most points wins. A tie is flagged as TIE for the organiser to decide, with the 1st-choice counts shown to help.
@@ -46,7 +55,7 @@ Open `https://<your-site>.vercel.app/#/dashboard` and enter `Agape`. The dashboa
 
 - the voter count, with VALID or "Below 3" status for each activity group
 - Vote 1 and Vote 2 counts, percentages and the names in each group
-- Vote 3 points, a 1st/2nd/3rd breakdown, and the winner or a tie
+- Vote 4 (lunch) points, a 1st/2nd/3rd breakdown, and the winner or a tie
 - the full voter list and a CSV export
 
 It refreshes every 30 seconds. The Google Sheet's Results tab shows the same summary, and the sheet menu has Retreat votes > Refresh results.
@@ -65,11 +74,7 @@ To reset everything, delete the data rows in the Votes tab (keep the header row)
 
 ## Photos
 
-The photos live in `public/images/<option-id>.jpg`. These are done: blue-ice, shopping, rusim-thai, nasi-kukus, kinsahi, tokyo-japanese, sopoong and pepper-lunch.
-
-bangkok-thai is done too, and the massage option is now Bangkok Thai Massage (Level 3, Lot 3F-12). Older votes for Aura Kasih count as Bangkok Thai automatically.
-
-All 11 option photos are in.
+The photos live in `public/images/<option-id>.jpg`. All 13 option photos are included. If one is missing, an emoji tile shows instead.
 
 ## Changing options
 

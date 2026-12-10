@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { fetchResults, manageVote } from '../api.js';
-import { computeResults, votesToCsv, MIN_GROUP } from '../../shared/results.js';
-import { MORNING, AFTERNOON, LUNCH, findOption } from '../../shared/options.js';
+import { computeResults, votesToCsv } from '../../shared/results.js';
+import { ACTIVITY_VOTES, LUNCH, findOption } from '../../shared/options.js';
 
 const PW_KEY = 'agape-jb-dash'; // sessionStorage: cleared when the tab closes
 const REFRESH_MS = 30000;
@@ -151,8 +151,8 @@ export default function Dashboard({ onHome }) {
 
       <section className="stat-row">
         <Stat label="Voters" value={results.total} />
-        <Stat label="Morning groups" value={statusText(results.morning, results.total)} tone={tone(results.morning, results.total)} />
-        <Stat label="Afternoon groups" value={statusText(results.afternoon, results.total)} tone={tone(results.afternoon, results.total)} />
+        <Stat label="Vote 1 groups" value={statusText(results.activities[0], results.total)} tone={tone(results.activities[0], results.total)} />
+        <Stat label="Removed" value={removed.length} />
         <Stat
           label="Lunch"
           value={results.lunch.status === 'winner' ? results.lunch.leaders[0].name : results.lunch.status === 'tie' ? 'Tie' : '—'}
@@ -161,8 +161,9 @@ export default function Dashboard({ onHome }) {
       </section>
 
       <div className="dash-grid">
-        <GroupCard result={results.morning} total={results.total} label="Vote 1" />
-        <GroupCard result={results.afternoon} total={results.total} label="Vote 2" />
+        {results.activities.map((r) => (
+          <GroupCard key={r.key} result={r} total={results.total} />
+        ))}
         <LunchCard result={results.lunch} total={results.total} />
         <VoterTable votes={votes} busyKey={busyKey} onRemove={(v) => act('remove', v)} />
         {removed.length > 0 && (
@@ -191,24 +192,25 @@ function Stat({ label, value, tone: t = '' }) {
   );
 }
 
-function GroupCard({ result, total, label }) {
+function GroupCard({ result, total }) {
+  const min = result.minGroup;
   return (
     <section className="card dash-card">
       <div className="dash-card-head">
         <div>
-          <p className="eyebrow">{label} · {result.time}</p>
+          <p className="eyebrow">Vote {result.number} · {result.time}</p>
           <h2>{result.title}</h2>
         </div>
-        {total > 0 && (
+        {total > 0 && min ? (
           <span className={`badge ${result.valid ? 'ok' : 'warn'}`}>{result.valid ? 'Valid' : 'Warning'}</span>
-        )}
+        ) : null}
       </div>
 
       {result.options.map((o) => (
         <div key={o.id} className="bar-row">
           <div className="bar-top">
             <span className="bar-name">{o.name}</span>
-            <span className={`bar-count ${o.count < MIN_GROUP && total ? 'short' : ''}`}>
+            <span className={`bar-count ${min && o.count < min && total ? 'short' : ''}`}>
               {o.count} · {o.pct}%
             </span>
           </div>
@@ -217,11 +219,11 @@ function GroupCard({ result, total, label }) {
         </div>
       ))}
 
-      {total > 0 && !result.valid && (
+      {min && total > 0 && !result.valid ? (
         <p className="note warn">
-          Needs at least {MIN_GROUP} in each group: {result.short.map((o) => `${o.name} has ${o.count}`).join(', ')}.
+          Needs at least {min} in each group: {result.short.map((o) => `${o.name} has ${o.count}`).join(', ')}.
         </p>
-      )}
+      ) : null}
     </section>
   );
 }
@@ -232,7 +234,7 @@ function LunchCard({ result, total }) {
     <section className="card dash-card">
       <div className="dash-card-head">
         <div>
-          <p className="eyebrow">Vote 3 · {result.time}</p>
+          <p className="eyebrow">Vote {result.number} · {result.time}</p>
           <h2>Lunch restaurant</h2>
         </div>
         {result.status !== 'none' && (
@@ -292,9 +294,8 @@ function VoterTable({ votes, busyKey, onRemove }) {
             <thead>
               <tr>
                 <th>Name</th>
-                <th>Morning</th>
-                <th>Afternoon</th>
-                <th>Lunch top 3</th>
+                {ACTIVITY_VOTES.map((g) => <th key={g.key}>Vote {g.number}</th>)}
+                <th>Vote 4 · lunch top 3</th>
                 <th>When</th>
                 <th aria-label="Actions" />
               </tr>
@@ -303,8 +304,7 @@ function VoterTable({ votes, busyKey, onRemove }) {
               {sorted.map((v) => (
                 <tr key={v.name + v.at}>
                   <td className="strong">{v.name}</td>
-                  <td>{short(MORNING, v.morning)}</td>
-                  <td>{short(AFTERNOON, v.afternoon)}</td>
+                  {ACTIVITY_VOTES.map((g) => <td key={g.key}>{short(g, v[g.key])}</td>)}
                   <td>{(v.lunch || []).map((id, i) => `${i + 1}. ${short(LUNCH, id)}`).join('  ')}</td>
                   <td className="muted">
                     {v.at ? new Date(v.at).toLocaleString([], { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : ''}

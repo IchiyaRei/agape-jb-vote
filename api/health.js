@@ -22,8 +22,11 @@ export default async function handler(req, res) {
       fix = result.kind === 'page'
         ? 'Apps Script: Deploy > Manage deployments > pencil > Version: New version > Deploy. Who has access must be "Anyone".'
         : 'Network problem reaching Google. Try again in a minute.';
-    } else if (result.data.ok) {
+    } else if (result.data.ok && result.data.version === 4) {
       sheet = 'connected';
+    } else if (result.data.ok) {
+      sheet = 'reached, but the Apps Script is an older version (before the 4-vote update)';
+      fix = 'Paste the latest Code.gs, then Deploy > Manage deployments > pencil > Version: New version > Deploy.';
     } else if (result.data.code === 'UNAUTHORISED') {
       sheet = 'reached, but VOTE_SECRET does not match';
       fix = 'Make VOTE_SECRET in Vercel exactly equal to the VOTE_SECRET script property in Apps Script, then redeploy Vercel.';

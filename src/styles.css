@@ -396,10 +396,6 @@ td { padding: 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
 td.strong { font-weight: 600; }
 td.muted { color: var(--muted); white-space: nowrap; }
 
-@media (max-width: 900px) {
-  .dash-grid { grid-template-columns: 1fr 1fr; }
-  .dash-grid > .dash-card:nth-child(3) { grid-column: 1 / -1; }
-}
 @media (max-width: 640px) {
   .stat-row { grid-template-columns: 1fr 1fr; }
   .dash-grid { grid-template-columns: 1fr; }
@@ -432,3 +428,19 @@ td.actions { text-align: right; white-space: nowrap; }
 .removed-list li:first-child { border-top: 0; }
 .removed-list .strong { font-weight: 600; }
 .removed-list .muted { color: var(--muted); }
+
+/* Home: full itinerary + mall guide */
+.home .card + .card { margin-top: 16px; }
+.timeline li { align-items: flex-start; }
+.timeline li.is-vote .day-label { color: var(--accent-dark); }
+.day-body { display: grid; gap: 1px; }
+.day-detail { font-size: 0.86rem; color: var(--muted); line-height: 1.4; }
+.mall dl { margin: 0; }
+.mall-row { display: flex; gap: 16px; padding: 10px 0; border-top: 1px solid var(--line); }
+.mall-row:first-child { border-top: 0; }
+.mall-row dt { min-width: 98px; font-weight: 600; font-size: 0.9rem; }
+.mall-row dd { margin: 0; font-size: 0.9rem; color: var(--muted); }
+.mall-note { margin: 6px 0 12px; font-size: 0.88rem; color: var(--muted); }
+
+/* Dashboard: let the activity cards wrap nicely */
+.dash-grid { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
